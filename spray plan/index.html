@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Spray Plan Builder</title>
+    <script src="https://unpkg.com/react@18/umd/react.development.js"></script>
+    <script src="https://unpkg.com/react-dom@18/umd/react-dom.development.js"></script>
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    <script src="https://cdn.tailwindcss.com"></script>
+  </head>
+
+  <body class="bg-gray-50 p-4">
+    <div id="root"></div>
+
+    <script type="text/babel">
+      // CSV to JSON
+      const parseCSV = (csv) => {
+        const rows = csv.split("\n").map((r) => r.split(","));
+        const headers = rows.shift();
+        return rows
+          .map((row) =>
+            Object.fromEntries(headers.map((h, i) => [h.trim(), row[i]?.trim()]))
+          )
+          .filter((row) => row.Chemical);
+      };
+
+      const chemicalSheetUrl =
+        "https://docs.google.com/spreadsheets/d/e/2PACX-1vTZfyqtPqy898TcyxUzKJzSoOZNj-8qYXs3nRzfbI_tA2qZCaVqiQwz4fgO_jWZ4lF7Rr-a29LxiEw7/pub?output=csv";
+
+      const applicatorSheetUrl =
+        "https://docs.google.com/spreadsheets/d/e/2PACX-1vTZfyqtPqy898TcyxUzKJzSoOZNj-8qYXs3nRzfbI_tA2qZCaVqiQwz4fgO_jWZ4lF7Rr-a29LxiEw7/pub?gid=1594882491&single=true&output=csv";
+
+      function App() {
+        const [chemicals, setChemicals] = React.useState([]);
+        const [applicators, setApplicators] = React.useState([]);
+        const [selectedChemicals, setSelectedChemicals] = React.useState([]);
+        const [selected, setSelected] = React.useState("");
+
+        React.useEffect(() => {
+          fetch(chemicalSheetUrl)
+            .then((r) => r.text())
+            .then((t) => setChemicals(parseCSV(t)))
+            .catch((e) => console.error("Chemical sheet fetch error:", e));
+
+          fetch(applicatorSheetUrl)
+            .then((r) => r.text())
+            .then((t) =>
+              setApplicators(parseCSV(t).map((a) => a["Column 1"]))
+            )
+            .catch((e) => console.error("Applicator sheet fetch error:", e));
+        }, []);
+
+        const addChemical = () => {
+          if (!selected) return;
+          const chem = chemicals.find((c) => c.Chemical === selected);
+          if (!chem) return;
+          setSelectedChemicals((prev) =>
+            prev.find((p) => p.Chemical === chem.Chemical)
+              ? prev
+              : [...prev, chem]
+          );
+        };
+
+        return (
+          <div className="max-w-4xl mx-auto space-y-4">
+            <h1 className="text-xl font-bold text-center">Spray Plan Builder</h1>
+
+            <div>
+              <label>Select Chemical</label>
+              <select
+                value={selected}
+                onChange={(e) => setSelected(e.target.value)}
+                className="border p-1 w-full"
+              >
+                <option value="">-- Choose --</option>
+                {chemicals.map((c) => (
+                  <option key={c.Chemical}>{c.Chemical}</option>
+                ))}
+              </select>
+              <button
+                onClick={addChemical}
+                className="mt-2 bg-blue-500 text-white px-3 py-1 rounded"
+              >
+                Add
+              </button>
+            </div>
+
+            <div className="flex flex-wrap gap-2">
+              {selectedChemicals.map((c) => (
+                <span
+                  key={c.Chemical}
+                  className="bg-gray-200 px-2 py-1 rounded flex items-center"
+                >
+                  {c.Chemical}
+                  <button
+                    className="text-red-600 ml-1"
+                    onClick={() =>
+                      setSelectedChemicals(
+                        selectedChemicals.filter(
+                          (x) => x.Chemical !== c.Chemical
+                        )
+                      )
+                    }
+                  >
+                    ✕
+                  </button>
+                </span>
+              ))}
+            </div>
+          </div>
+        );
+      }
+
+      ReactDOM.createRoot(document.getElementById("root")).render(<App />);
+    </script>
+  </body>
+</html>
